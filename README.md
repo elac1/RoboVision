@@ -221,6 +221,7 @@ npm run dev
 - 建表脚本：[backend/sql/schema.sql](backend/sql/schema.sql)
 - 接口说明：[docs/api.md](docs/api.md)
 - 现场演示脚本：[docs/demo-guide.md](docs/demo-guide.md)
+- 实训报告：[docs/training-report.md](docs/training-report.md)
 - 长期规划：[docs/project-plan.md](docs/project-plan.md)
 
 数据表共 4 张：`users`、`datasets`、`experiments`、`detection_results`，包含 4 个外键关系，满足多表关联、条件查询与聚合统计需求。
