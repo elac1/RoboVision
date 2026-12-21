@@ -1,3 +1,4 @@
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
@@ -18,7 +19,7 @@ from app.services.storage import (
     safe_extension,
     save_upload,
 )
-from app.services.video_io import mime_type_for, probe_video
+from app.services.video_io import ensure_browser_preview, mime_type_for, probe_video
 
 router = APIRouter(prefix="/datasets", tags=["数据集"])
 
@@ -40,6 +41,11 @@ def _get_dataset_or_404(db: Session, dataset_id: int) -> Dataset:
 def _check_owner_or_admin(dataset: Dataset, user: User) -> None:
     if dataset.uploaded_by != user.id and user.role != "admin":
         raise HTTPException(status_code=403, detail="只能操作自己上传的数据集")
+
+
+def _preview_path_for(dataset: Dataset) -> Path:
+    """Browser-preview cache location for a dataset's uploaded file."""
+    return settings.preview_dir / f"{Path(dataset.file_path).stem}.preview.mp4"
 
 
 @router.get("", response_model=DatasetPage)
@@ -194,9 +200,11 @@ def delete_dataset(
             detail="该数据集仍有关联实验，请先删除相关实验",
         )
     file_path = resolve_stored_path(dataset.file_path)
+    preview_path = _preview_path_for(dataset)
     db.delete(dataset)
     db.commit()
     file_path.unlink(missing_ok=True)
+    preview_path.unlink(missing_ok=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -213,9 +221,14 @@ def get_dataset_video(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     if not file_path.is_file():
         raise HTTPException(status_code=404, detail="视频文件不存在")
+    preview_path = _preview_path_for(dataset)
+    served_path = ensure_browser_preview(file_path, preview_path)
     return FileResponse(
-        file_path,
-        media_type=dataset.mime_type or "application/octet-stream",
+        served_path,
+        media_type=(
+            "video/mp4"
+            if served_path == preview_path
+            else (dataset.mime_type or "application/octet-stream")
+        ),
         headers={"Cache-Control": "no-store"},
     )
-

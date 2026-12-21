@@ -1,6 +1,15 @@
+import shutil
+import subprocess
 import time
 
 import app.services.experiment_runner as runner_module
+import pytest
+
+from app.services.video_io import (
+    is_browser_playable,
+    probe_stream_codecs,
+    probe_video,
+)
 
 
 def register_user(client, username="member", password="Member@123", display_name="测试用户"):
@@ -113,7 +122,7 @@ def fake_process_video(
     }
 
 
-def test_dataset_upload_list_and_media_access(client, sample_video):
+def test_dataset_upload_list_and_media_access(client, sample_video, tmp_path):
     session = register_user(client, username="uploader")
     headers = auth_headers(session["access_token"])
 
@@ -143,8 +152,11 @@ def test_dataset_upload_list_and_media_access(client, sample_video):
         params={"token": session["access_token"]},
     )
     assert video.status_code == 200
-    assert video.headers["content-type"].startswith("video/")
-    assert len(video.content) == sample_video.stat().st_size
+    assert video.headers["content-type"].startswith("video/mp4")
+    served = tmp_path / "served-preview.mp4"
+    served.write_bytes(video.content)
+    assert probe_stream_codecs(served).get("video") == "h264"
+    assert is_browser_playable(served) is True
 
     updated = client.patch(
         f"/api/datasets/{dataset_id}",
@@ -377,3 +389,82 @@ def test_experiment_permissions(client, sample_video):
         f"/api/experiments/{experiment_id}/run",
         headers=other_headers,
     ).status_code == 403
+
+
+def _make_hevc_video(directory):
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("ffmpeg is required to build an HEVC fixture")
+    path = directory / "hevc_sample.mp4"
+    completed = subprocess.run(
+        [
+            ffmpeg,
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x64:rate=10:duration=1",
+            "-c:v",
+            "libx265",
+            "-tag:v",
+            "hvc1",
+            "-pix_fmt",
+            "yuv420p",
+            "-x265-params",
+            "log-level=error",
+            "-an",
+            "-movflags",
+            "+faststart",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if completed.returncode != 0 or not path.is_file() or path.stat().st_size == 0:
+        pytest.skip(f"could not build HEVC fixture: {completed.stderr[-300:]}")
+    return path
+
+
+def test_hevc_video_gets_browser_playable_preview(client, tmp_path):
+    session = register_user(client, username="hevc")
+    headers = auth_headers(session["access_token"])
+    video_path = _make_hevc_video(tmp_path)
+    assert probe_stream_codecs(video_path).get("video") == "hevc"
+    assert is_browser_playable(video_path) is False
+
+    with video_path.open("rb") as video:
+        response = client.post(
+            "/api/datasets",
+            headers=headers,
+            data={"name": "HEVC 测试视频"},
+            files={"file": ("hevc_sample.mp4", video, "video/mp4")},
+        )
+    assert response.status_code == 201, response.text
+    dataset = response.json()
+    metadata = probe_video(video_path)
+    assert dataset["width"] == metadata["width"] == 64
+    assert dataset["height"] == metadata["height"] == 64
+    assert dataset["frame_count"] == metadata["frame_count"] >= 1
+
+    preview = client.get(
+        f"/api/datasets/{dataset['id']}/video",
+        params={"token": session["access_token"]},
+    )
+    assert preview.status_code == 200
+    assert preview.headers["content-type"].startswith("video/mp4")
+    served = tmp_path / "hevc-preview.mp4"
+    served.write_bytes(preview.content)
+    assert probe_stream_codecs(served).get("video") == "h264"
+    assert is_browser_playable(served) is True
+
+    # The second request is served from the cached preview file.
+    again = client.get(
+        f"/api/datasets/{dataset['id']}/video",
+        params={"token": session["access_token"]},
+    )
+    assert again.status_code == 200
+    assert again.content == preview.content

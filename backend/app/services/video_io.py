@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 from pathlib import Path
+from uuid import uuid4
 
 import cv2
+
+logger = logging.getLogger(__name__)
 
 VIDEO_MIME_TYPES = {
     ".mp4": "video/mp4",
@@ -13,6 +17,13 @@ VIDEO_MIME_TYPES = {
     ".mkv": "video/x-matroska",
     ".webm": "video/webm",
 }
+
+# Containers and codecs that a browser <video> element can normally decode.
+# Anything else (HEVC/H.265, MPEG-4 Part 2, MKV, AVI ...) is transcoded to
+# H.264/AAC MP4 before being served as a preview.
+BROWSER_CONTAINERS = {".mp4", ".webm"}
+BROWSER_VIDEO_CODECS = {"h264", "vp8", "vp9", "av1"}
+BROWSER_AUDIO_CODECS = {"aac", "mp3", "opus", "vorbis"}
 
 
 def _to_int(value: object) -> int:
@@ -113,3 +124,117 @@ def probe_video(path: Path) -> dict[str, int | float]:
 
     return info
 
+
+def probe_stream_codecs(path: Path) -> dict[str, str]:
+    """Return the first video/audio codec names reported by ffprobe."""
+    try:
+        completed = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,codec_name",
+                "-of",
+                "json",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if completed.returncode != 0 or not completed.stdout.strip():
+            return {}
+        streams = json.loads(completed.stdout).get("streams") or []
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        return {}
+
+    codecs: dict[str, str] = {}
+    for stream in streams:
+        kind = stream.get("codec_type")
+        if kind in ("video", "audio") and kind not in codecs:
+            codecs[kind] = stream.get("codec_name") or ""
+    return codecs
+
+
+def is_browser_playable(path: Path) -> bool:
+    """Whether a browser <video> element should be able to play the file as-is."""
+    if path.suffix.lower() not in BROWSER_CONTAINERS:
+        return False
+    codecs = probe_stream_codecs(path)
+    if codecs.get("video") not in BROWSER_VIDEO_CODECS:
+        return False
+    audio_codec = codecs.get("audio")
+    if audio_codec and audio_codec not in BROWSER_AUDIO_CODECS:
+        return False
+    return True
+
+
+def transcode_to_browser_mp4(source: Path, destination: Path) -> Path:
+    """Transcode a video to H.264/AAC MP4 using ffmpeg (atomic write)."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = destination.with_name(
+        f".{destination.stem}.{uuid4().hex}.tmp.mp4"
+    )
+    try:
+        completed = subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(source),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "23",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-movflags",
+                "+faststart",
+                str(temp_path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
+        )
+        if (
+            completed.returncode != 0
+            or not temp_path.is_file()
+            or temp_path.stat().st_size == 0
+        ):
+            message = (completed.stderr or "").strip()[-500:] or "ffmpeg 转码失败"
+            raise RuntimeError(message)
+        temp_path.replace(destination)
+        return destination
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def ensure_browser_preview(source: Path, preview_path: Path) -> Path:
+    """Return a browser-playable file, creating a cached H.264 preview if needed.
+
+    The original uploaded file is kept untouched so experiments keep processing
+    the source video. If transcoding fails the original is returned as a
+    fallback so the endpoint still responds.
+    """
+    if is_browser_playable(source):
+        return source
+    if preview_path.is_file() and preview_path.stat().st_size > 0:
+        return preview_path
+    try:
+        return transcode_to_browser_mp4(source, preview_path)
+    except Exception as exc:  # noqa: BLE001 - fall back to the original file
+        logger.warning(
+            "Failed to transcode %s for browser preview: %s", source, exc
+        )
+        return source

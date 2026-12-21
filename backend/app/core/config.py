@@ -60,6 +60,10 @@ class Settings(BaseSettings):
         return self.storage_path / "results"
 
     @property
+    def preview_dir(self) -> Path:
+        return self.storage_path / "previews"
+
+    @property
     def temp_dir(self) -> Path:
         return self.storage_path / "tmp"
 
@@ -86,6 +90,7 @@ class Settings(BaseSettings):
         for directory in (
             self.upload_dir,
             self.result_dir,
+            self.preview_dir,
             self.temp_dir,
             self.ultralytics_dir,
         ):
