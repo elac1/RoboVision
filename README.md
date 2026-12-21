@@ -1,0 +1,303 @@
+# RoboVision
+
+**面向机器人应用的视觉感知与目标跟踪系统。**
+
+RoboVision 以计算机视觉为核心，从 OpenCV 图像处理、YOLO 目标检测和 ByteTrack 多目标跟踪起步，通过 Web 平台管理视觉实验、展示算法结果并分析数据。当前仓库完成 **V1.0：视觉实验平台**，后续将按规划逐步扩展到三维视觉、ROS2 与真实机器人集成。
+
+> 完整的长期路线图见 [docs/project-plan.md](docs/project-plan.md)。
+
+![RoboVision 工作台](docs/images/dashboard.png)
+
+![RoboVision 实验详情](docs/images/experiment-detail.png)
+
+## V1.0 已实现能力
+
+| 模块 | 能力 |
+| --- | --- |
+| 账号与角色 | 注册、登录、JWT 鉴权、令牌刷新；`admin` / `user` 两类角色；管理员可管理用户、启用或禁用账号 |
+| 视频数据集 | 上传视频、解析分辨率/帧数/时长、在线预览、关键词查询、修改信息、删除 |
+| 实验管理 | 创建实验、选择数据集与算法、设置置信度/IoU/最大帧数、执行、停止条件校验、重跑失败实验、编辑、删除 |
+| 视觉处理 | YOLOv8n 目标检测、ByteTrack 多目标跟踪、OpenCV 视频读写与结果绘制、ffmpeg 转码、后台线程执行与进度更新 |
+| 结果分析 | 结果视频、缩略图、逐帧检测记录、类别分布、轨迹数量、处理帧数、处理耗时、下载结果 |
+| 数据看板 | 用户/数据集/实验/检测/轨迹汇总、实验状态分布、目标类别分布、最近实验 |
+| 工程化 | 分层后端、MySQL 四表设计、建表脚本、种子数据、Pytest 测试、Vue 3 前端、接口文档 |
+
+V1.0 的完整业务闭环：
+
+**登录 → 上传视频 → 创建实验并选择算法 → 执行检测与跟踪 → 查看结果与统计 → 保存实验记录 → 查询历史实验。**
+
+## 页面
+
+| 页面 | 路由 | 说明 |
+| --- | --- | --- |
+| 登录 | `/login` | 账号登录，提供管理员和演示账号快捷填充 |
+| 注册 | `/register` | 注册普通用户 |
+| 工作台 | `/dashboard` | 实验概览、状态分布、类别分布、最近实验 |
+| 数据集 | `/datasets` | 视频上传、预览、查询、修改、删除 |
+| 实验中心 | `/experiments` | 创建实验、运行、查询、编辑、删除 |
+| 实验详情 | `/experiments/:id` | 结果视频、指标、图表、逐帧检测记录、下载 |
+| 用户管理 | `/users` | 仅管理员可见，支持搜索、角色调整、启用/禁用 |
+
+前端路由守卫会在未登录时跳转到 `/login`，管理员页面还会额外校验角色；后端接口同时做权限校验，不依赖前端隐藏。
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    Web[Vue 3 + Element Plus + ECharts] -->|REST /api| API[FastAPI]
+    API --> DB[(MySQL 8)]
+    API --> Storage[Runtime 文件存储]
+    API --> Runner[实验执行器]
+    Runner --> Vision[视觉服务]
+    Vision --> YOLO[YOLOv8n 检测]
+    Vision --> BT[ByteTrack 关联]
+    Vision --> CV[OpenCV + ffmpeg]
+```
+
+- 前端通过 Vite 代理访问 `/api`。
+- 后端按 `core / models / schemas / api / services` 分层。
+- 视频上传后落到 `runtime/uploads`，实验结果落到 `runtime/results`。
+- 实验由后台线程执行，状态从 `pending → running → completed / failed` 更新。
+- 服务重启时，遗留的 `running` 实验会被标记为失败，避免状态悬挂。
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 前端 | Vue 3、Vue Router、Element Plus、ECharts、Axios、Vite |
+| 后端 | FastAPI、SQLAlchemy 2、Pydantic Settings、PyMySQL、JWT、bcrypt |
+| 数据库 | MySQL 8.0 |
+| 视觉 | OpenCV、Ultralytics YOLOv8、ByteTrack、ffmpeg |
+| 测试 | Pytest、FastAPI TestClient / httpx |
+
+## 项目结构
+
+```text
+RoboVision/
+├── backend/
+│   ├── app/
+│   │   ├── api/                 # 认证、数据集、实验、用户、看板、系统路由
+│   │   ├── core/                # 配置、数据库连接、密码与 JWT
+│   │   ├── models/              # SQLAlchemy 实体模型
+│   │   ├── schemas/             # Pydantic 请求/响应模型
+│   │   └── services/            # 文件存储、视频解析、视觉处理、执行器
+│   ├── scripts/                 # 建库、种子数据、下载模型、示例实验
+│   ├── sql/schema.sql           # MySQL 建表脚本
+│   ├── tests/                   # 接口与视觉服务测试
+│   ├── weights/                 # 本地模型权重（不提交 Git）
+│   ├── requirements.txt
+│   └── requirements-dev.txt
+├── frontend/
+│   ├── src/
+│   │   ├── api/                 # Axios 客户端
+│   │   ├── components/          # 通用组件
+│   │   ├── layouts/             # 后台布局
+│   │   ├── router/              # 路由与守卫
+│   │   ├── stores/              # 登录状态
+│   │   ├── styles/              # 全局样式
+│   │   ├── utils/               # 格式化工具
+│   │   └── views/               # 页面
+│   ├── public/
+│   └── package.json
+├── docs/
+│   ├── project-plan.md          # 长期项目规划
+│   ├── database-design.md       # 数据库设计与 SQL 查询
+│   ├── api.md                   # 接口说明
+│   ├── demo-guide.md            # 5–8 分钟演示脚本
+│   └── images/                  # 页面截图
+├── samples/demo.mp4             # 自带示例视频
+├── runtime/                     # 上传、结果、测试临时文件（不提交 Git）
+├── .env.example
+└── README.md
+```
+
+## 快速开始
+
+已在 Linux 下使用 Python 3.11、Node.js 24、MySQL 8.0.46 和 ffmpeg 验证。
+
+### 1. 准备数据库
+
+```sql
+CREATE DATABASE IF NOT EXISTS robovision
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'robovision'@'localhost' IDENTIFIED BY 'robovision123';
+CREATE USER IF NOT EXISTS 'robovision'@'127.0.0.1' IDENTIFIED BY 'robovision123';
+
+GRANT ALL PRIVILEGES ON robovision.* TO 'robovision'@'localhost';
+GRANT ALL PRIVILEGES ON robovision.* TO 'robovision'@'127.0.0.1';
+FLUSH PRIVILEGES;
+```
+
+生产或公开演示环境请替换默认密码，并使用至少 32 字节的随机 `JWT_SECRET_KEY`。
+
+### 2. 准备环境配置
+
+```bash
+cp .env.example backend/.env
+# 编辑 backend/.env 中的 DATABASE_URL、JWT_SECRET_KEY
+```
+
+`.env.example` 默认连接 `127.0.0.1:3306`。如果 MySQL 使用其他端口，请同步修改 `DATABASE_URL`。
+
+可生成随机密钥：
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+### 3. 安装后端依赖
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+
+# 可选：先装 CPU 版 PyTorch，避免下载 CUDA 大包
+pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+
+pip install -r backend/requirements.txt
+# 开发/测试环境额外安装
+pip install -r backend/requirements-dev.txt
+```
+
+### 4. 初始化数据库与演示数据
+
+```bash
+cd backend
+python scripts/init_db.py        # 建表
+python scripts/seed_data.py      # admin/demo 账号 + 示例视频数据集
+python scripts/download_model.py # 下载 YOLOv8n 权重到 backend/weights/
+python scripts/run_demo_experiment.py  # 可选：生成一条配套示例实验
+```
+
+`run_demo_experiment.py` 会用自带示例视频处理前 60 帧，生成一条可直接在页面查看的检测与跟踪记录。若只需要从零体验，可以跳过。
+
+### 5. 启动后端
+
+```bash
+# 仍在项目的 backend 目录，且虚拟环境已激活
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+- API 地址：`http://127.0.0.1:8000/api`
+- Swagger 文档：`http://127.0.0.1:8000/docs`
+- 健康检查：`http://127.0.0.1:8000/api/health`
+
+### 6. 启动前端
+
+另开一个终端：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+访问：`http://127.0.0.1:5173`
+
+### 7. 演示账号
+
+| 角色 | 用户名 | 密码 |
+| --- | --- | --- |
+| 管理员 | `admin` | `Admin@12345` |
+| 普通用户 | `demo` | `Demo@12345` |
+
+首次使用建议修改演示账号密码。管理员可以管理用户、查看全部数据集和实验，并操作他人的记录；普通用户只能修改或删除自己创建的数据集和实验。
+
+## 使用说明
+
+- 支持上传 `.mp4`、`.avi`、`.mov`、`.mkv`、`.webm`，默认大小上限 200 MB。
+- 实验算法可选：
+  - `YOLO 目标检测`：只做检测，不分配跟踪 ID。
+  - `YOLO + ByteTrack`：检测后做多目标跟踪，记录 Track ID。
+- 单次实验默认最多处理 300 帧，可在创建实验时调整；数值越大，耗时越长。
+- 处理结果视频会同时保存缩略图、逐帧检测结果和类别/轨迹统计。
+- 数据集仍被实验引用时不能删除；正在运行的实验不能删除或重复执行。
+
+## 数据库与接口
+
+- 数据库设计、ER 图和示例 SQL：[docs/database-design.md](docs/database-design.md)
+- 建表脚本：[backend/sql/schema.sql](backend/sql/schema.sql)
+- 接口说明：[docs/api.md](docs/api.md)
+- 现场演示脚本：[docs/demo-guide.md](docs/demo-guide.md)
+- 长期规划：[docs/project-plan.md](docs/project-plan.md)
+
+数据表共 4 张：`users`、`datasets`、`experiments`、`detection_results`，包含 4 个外键关系，满足多表关联、条件查询与聚合统计需求。
+
+## 测试
+
+测试使用独立的 `robovision_test` 数据库，并会在每个测试开始时重建表。请先创建测试库并授权：
+
+```sql
+CREATE DATABASE IF NOT EXISTS robovision_test
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+GRANT ALL PRIVILEGES ON robovision_test.* TO 'robovision'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON robovision_test.* TO 'robovision'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+运行：
+
+```bash
+cd backend
+pytest -q
+```
+
+当前测试覆盖健康检查、注册/登录/刷新、管理员用户管理等认证流程，也覆盖数据集上传、权限、媒体访问、实验运行与统计、错误状态和视觉服务核心逻辑。当前基线为 **12 项通过**。
+
+> 测试会清空 `robovision_test` 中的业务表。不要把 `TEST_DATABASE_URL` 指向正式库。若测试端口不是 3307，可通过环境变量覆盖：
+>
+> ```bash
+> TEST_DATABASE_URL='mysql+pymysql://robovision:robovision123@127.0.0.1:3306/robovision_test?charset=utf8mb4' pytest -q
+> ```
+
+## 常见问题
+
+### 启动实验后立即失败
+
+先确认模型文件存在：
+
+```bash
+ls -lh backend/weights/yolov8n.pt
+```
+
+如果不存在，在 `backend` 目录执行：
+
+```bash
+python scripts/download_model.py
+```
+
+### 数据库连接失败
+
+检查 `backend/.env` 中的 `DATABASE_URL`、MySQL 端口、用户名密码，以及 `robovision` 用户是否有对应主机的权限。V1.0 使用 MySQL 8.0 验证。
+
+### 视频处理失败
+
+确认系统可执行 `ffmpeg` 和 `ffprobe`：
+
+```bash
+ffmpeg -version
+ffprobe -version
+```
+
+ByteTrack 所需的 `lap` 已固定在 `requirements.txt` 中，重新安装依赖即可。
+
+### 前端构建提示 chunk 过大
+
+ECharts 会生成较大的图表 chunk，Vite 会给出 chunk 大小提示，但不影响构建和运行。后续可在 V2.0 引入按需加载优化。
+
+## 版本与路线
+
+- **V1.0（当前）**：视觉实验平台、YOLO 检测、ByteTrack 跟踪、结果分析、角色与 CRUD。
+- **V2.0**：视觉算法能力增强、模型对比与评测体系。
+- **V3.0**：RGB-D 深度相机、三维定位与点云。
+- **V4.0**：ROS2 节点与真实机器人集成。
+- **V5.0**：视觉语言模型、开放词汇检测与具身智能扩展。
+
+详见 [docs/project-plan.md](docs/project-plan.md)。
+
+## 致谢
+
+V1.0 使用了 [Ultralytics](https://github.com/ultralytics/ultralytics)、[ByteTrack](https://github.com/ifzhang/ByteTrack)、[OpenCV](https://opencv.org/)、[FastAPI](https://fastapi.tiangolo.com/)、[Vue](https://vuejs.org/) 和 [Element Plus](https://element-plus.org/) 等开源项目。

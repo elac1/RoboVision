@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Environment and local runtime
+.env
+backend/.env
+runtime/
+backend/weights/*.pt
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local tool caches / database / downloaded packages
+.cache/
+.local/
+.mysql-data/
+.mysql8-data/
+mysql-test-data/
+logs/
+.run/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
