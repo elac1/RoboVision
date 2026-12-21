@@ -11,7 +11,7 @@ class ExperimentCreate(BaseModel):
     algorithm: Literal["yolo", "yolo_bytetrack"] = "yolo_bytetrack"
     confidence: float = Field(default=0.25, ge=0.01, le=0.99)
     iou: float = Field(default=0.45, ge=0.05, le=0.95)
-    max_frames: int = Field(default=150, ge=1, le=300)
+    max_frames: int = Field(default=300, ge=1, le=300)
 
     @field_validator("name")
     @classmethod
@@ -44,6 +44,7 @@ class ExperimentOut(BaseModel):
     note: str | None
     dataset_id: int
     dataset_name: str | None = None
+    source_frames: int | None = None
     algorithm: str
     status: str
     confidence: float
@@ -138,4 +139,3 @@ class DashboardOverview(BaseModel):
     experiments_by_status: list[CountItem]
     detections_by_class: list[CountItem]
     recent_experiments: list[RecentExperiment]
-

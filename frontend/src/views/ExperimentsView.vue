@@ -46,7 +46,7 @@ const createForm = reactive({
   algorithm: 'yolo_bytetrack',
   confidence: 0.25,
   iou: 0.45,
-  max_frames: 150,
+  max_frames: 300,
   note: '',
 })
 
@@ -80,6 +80,24 @@ const hasRunning = computed(() =>
 const selectedDataset = computed(() =>
   datasets.value.find((dataset) => dataset.id === createForm.dataset_id),
 )
+
+const framePlanHint = computed(() => {
+  const dataset = selectedDataset.value
+  if (!dataset || !dataset.frame_count || !dataset.duration_ms) {
+    return ''
+  }
+  const planned = Math.min(
+    createForm.max_frames || dataset.frame_count,
+    dataset.frame_count,
+  )
+  const totalSeconds = dataset.duration_ms / 1000
+  const plannedMs = dataset.duration_ms * (planned / dataset.frame_count)
+  if (planned >= dataset.frame_count) {
+    return `将处理全部 ${dataset.frame_count} 帧，结果视频约 ${formatDuration(plannedMs)}。`
+  }
+  const percent = Math.round((planned / dataset.frame_count) * 100)
+  return `将处理前 ${planned} 帧（占原视频 ${percent}%），结果视频约 ${formatDuration(plannedMs)}，原视频约 ${formatDuration(dataset.duration_ms)}。`
+})
 
 function canOperate(row) {
   return state.user?.role === 'admin' || row.created_by === state.user?.id
@@ -175,7 +193,7 @@ function resetCreateForm() {
   createForm.algorithm = 'yolo_bytetrack'
   createForm.confidence = 0.25
   createForm.iou = 0.45
-  createForm.max_frames = 150
+  createForm.max_frames = 300
   createForm.note = ''
 }
 
@@ -636,6 +654,9 @@ onBeforeUnmount(() => {
               最多处理 300 帧；演示时可设小一些以缩短运行时间。
             </span>
           </div>
+          <div v-if="framePlanHint" class="under-field-hint">
+            {{ framePlanHint }}
+          </div>
         </el-form-item>
 
         <el-form-item label="备注" prop="note">
@@ -873,4 +894,3 @@ onBeforeUnmount(() => {
   }
 }
 </style>
-

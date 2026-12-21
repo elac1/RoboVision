@@ -109,6 +109,21 @@ const resultVideoSrc = computed(() =>
     : '',
 )
 
+const truncatedHint = computed(() => {
+  const current = experiment.value
+  if (
+    !current ||
+    !current.source_frames ||
+    current.processed_frames >= current.source_frames
+  ) {
+    return ''
+  }
+  if (current.source_frames > 300) {
+    return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。受系统上限 300 帧限制，单次实验最多处理 300 帧。`
+  }
+  return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。如需处理完整视频，请新建实验并把“最大处理帧数”设为 ${current.source_frames}。`
+})
+
 const thumbnailSrc = computed(() =>
   experiment.value?.thumbnail_url
     ? mediaUrl(experiment.value.thumbnail_url)
@@ -660,6 +675,14 @@ onBeforeUnmount(stopPolling)
           </el-tag>
         </div>
         <div class="card-body">
+          <el-alert
+            v-if="truncatedHint && resultVideoSrc"
+            class="truncate-hint"
+            type="warning"
+            :closable="false"
+            show-icon
+            :title="truncatedHint"
+          />
           <div v-if="resultVideoSrc" class="video-frame">
             <video
               :src="resultVideoSrc"
@@ -760,7 +783,7 @@ onBeforeUnmount(stopPolling)
       <div class="metric-card">
         <span>处理帧数</span>
         <strong>{{ formatNumber(experiment.processed_frames) }}</strong>
-        <small>共探测到 {{ formatNumber(experiment.total_frames) }} 帧</small>
+        <small>原视频共 {{ formatNumber(experiment.source_frames ?? experiment.total_frames) }} 帧</small>
       </div>
     </div>
 
@@ -1046,6 +1069,10 @@ onBeforeUnmount(stopPolling)
   padding-top: 12px;
 }
 
+.truncate-hint {
+  margin-bottom: 12px;
+}
+
 .video-frame {
   overflow: hidden;
   background: #020617;
@@ -1233,4 +1260,3 @@ onBeforeUnmount(stopPolling)
   }
 }
 </style>
-

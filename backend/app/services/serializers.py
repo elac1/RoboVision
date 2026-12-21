@@ -22,6 +22,9 @@ def serialize_experiment(experiment: Experiment) -> ExperimentOut:
     return ExperimentOut.model_validate(experiment).model_copy(
         update={
             "dataset_name": experiment.dataset.name if experiment.dataset else None,
+            "source_frames": (
+                experiment.dataset.frame_count if experiment.dataset else None
+            ),
             "creator_name": experiment.creator.display_name if experiment.creator else None,
             "result_video_url": (
                 f"/api/experiments/{experiment.id}/result-video"
@@ -36,4 +39,3 @@ def serialize_experiment(experiment: Experiment) -> ExperimentOut:
             "has_result": bool(experiment.result_video_path),
         }
     )
-

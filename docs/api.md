@@ -143,7 +143,7 @@ GET /api/experiments/1/result-video?token=<access_token>
 - `algorithm`：`yolo` 或 `yolo_bytetrack`。
 - `confidence`：0.01–0.99。
 - `iou`：0.05–0.95。
-- `max_frames`：1–300。
+- `max_frames`：1–300，默认 300；结果视频只包含已处理的帧，超出该值的部分会被截断。
 
 检测记录查询参数：
 

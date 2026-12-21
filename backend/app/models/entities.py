@@ -102,7 +102,7 @@ class Experiment(Base):
     )
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.25)
     iou: Mapped[float] = mapped_column(Float, nullable=False, default=0.45)
-    max_frames: Mapped[int] = mapped_column(INTEGER(unsigned=True), nullable=False, default=150)
+    max_frames: Mapped[int] = mapped_column(INTEGER(unsigned=True), nullable=False, default=300)
     model_name: Mapped[str] = mapped_column(String(80), nullable=False, default="yolov8n.pt")
 
     total_frames: Mapped[int] = mapped_column(INTEGER(unsigned=True), nullable=False, default=0)
