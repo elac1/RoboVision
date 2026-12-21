@@ -72,7 +72,7 @@ flowchart LR
     B -->|ffprobe/ffmpeg| FF[媒体工具]
 ```
 
-- 前端：Vue 3、Vue Router、Pinia 状态的简化实现（响应式 Store）、Axios、Element Plus、ECharts、Vite。
+- 前端：Vue 3、Vue Router、基于 `reactive` 的轻量认证 Store、Axios、Element Plus、ECharts、Vite。
 - 后端：FastAPI、SQLAlchemy 2、Pydantic Settings、PyJWT、bcrypt、Ultralytics YOLO、OpenCV。
 - 数据库：MySQL 8.0.46，utf8mb4 字符集。
 - 运行时文件：`runtime/` 下的上传文件、结果视频、缩略图、模型文件与 Ultralytics 配置。
