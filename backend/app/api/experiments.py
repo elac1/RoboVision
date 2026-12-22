@@ -178,12 +178,23 @@ def delete_experiment(
     if experiment.status == "running":
         raise HTTPException(status_code=409, detail="实验正在运行，暂不能删除")
 
+    # Re-check the status in the DELETE statement itself.  A separate read
+    # followed by db.delete() can race with /run: the worker may claim the row
+    # after the read and continue writing result files after this request.
     db.execute(
         delete(DetectionResult).where(
             DetectionResult.experiment_id == experiment_id
         )
     )
-    db.delete(experiment)
+    deleted = db.execute(
+        delete(Experiment).where(
+            Experiment.id == experiment_id,
+            Experiment.status != "running",
+        )
+    )
+    if deleted.rowcount != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="实验正在运行，暂不能删除")
     db.commit()
     _remove_result_files(experiment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -399,4 +410,3 @@ def get_experiment_stats(
             for frame, count in frame_rows
         ],
     )
-

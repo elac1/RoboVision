@@ -43,17 +43,24 @@ export function formatDateTime(value) {
 }
 
 export function formatDuration(milliseconds) {
-  if (milliseconds === null || milliseconds === undefined) {
+  if (
+    milliseconds === null ||
+    milliseconds === undefined ||
+    !Number.isFinite(Number(milliseconds)) ||
+    Number(milliseconds) < 0
+  ) {
     return '—'
   }
-  if (milliseconds < 1000) {
-    return `${milliseconds} ms`
+  const value = Number(milliseconds)
+  if (value < 1000) {
+    return `${value} ms`
   }
-  if (milliseconds < 60000) {
-    return `${(milliseconds / 1000).toFixed(1)} s`
+  const roundedSeconds = Math.round(value / 1000)
+  if (roundedSeconds < 60) {
+    return `${(value / 1000).toFixed(1)} s`
   }
-  const minutes = Math.floor(milliseconds / 60000)
-  const seconds = Math.round((milliseconds % 60000) / 1000)
+  const minutes = Math.floor(roundedSeconds / 60)
+  const seconds = roundedSeconds % 60
   return `${minutes} 分 ${seconds} 秒`
 }
 
@@ -101,4 +108,3 @@ export function mediaUrl(path) {
 export function formatBytesLimit(bytes) {
   return `${Math.round(bytes / 1024 / 1024)} MB`
 }
-

@@ -1,6 +1,6 @@
 # RoboVision 项目目标与长期发展规划
 
-> 当前状态（2026-12-21）：V1.0 已完成，系统可运行、测试通过，交付说明见 [README](../README.md)。数据库设计、接口说明和现场演示步骤分别见 [database-design.md](database-design.md)、[api.md](api.md) 和 [demo-guide.md](demo-guide.md)。V2.0 及后续阶段尚未开始。
+> 当前状态（2026-12-22）：V1.0 已封版，系统可运行、测试通过，验收记录见 [v1.0-acceptance.md](v1.0-acceptance.md)。数据库设计、接口说明和现场演示步骤分别见 [database-design.md](database-design.md)、[api.md](api.md) 和 [demo-guide.md](demo-guide.md)。V2.0 及后续阶段尚未开始。
 
 ## 一、项目背景与定位
 

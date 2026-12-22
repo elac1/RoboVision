@@ -4,7 +4,7 @@
 
 RoboVision 以计算机视觉为核心，从 OpenCV 图像处理、YOLO 目标检测和 ByteTrack 多目标跟踪起步，通过 Web 平台管理视觉实验、展示算法结果并分析数据。当前仓库完成 **V1.0：视觉实验平台**，后续将按规划逐步扩展到三维视觉、ROS2 与真实机器人集成。
 
-> 完整的长期路线图见 [docs/project-plan.md](docs/project-plan.md)。
+> 完整的长期路线图见 [docs/project-plan.md](docs/project-plan.md)，V1.0 验收记录见 [docs/v1.0-acceptance.md](docs/v1.0-acceptance.md)。
 
 ![RoboVision 工作台](docs/images/dashboard.png)
 

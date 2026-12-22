@@ -191,7 +191,11 @@ def process_video(
         fps = 25.0
     total_available = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
-    model = _load_model(model_path)
+    # Load the detector lazily, after the first readable frame.  This avoids
+    # reporting a missing model (and doing expensive initialization) for an
+    # otherwise invalid/empty video, where the actionable error is that no
+    # frames can be read.
+    model: Any | None = None
     use_tracking = algorithm == "yolo_bytetrack"
     detections: list[dict[str, Any]] = []
     class_counts: Counter[str] = Counter()
@@ -209,6 +213,8 @@ def process_video(
             if writer is None:
                 height, width = frame.shape[:2]
                 writer = _VideoWriter(output_path, width, height, fps)
+            if model is None:
+                model = _load_model(model_path)
 
             if use_tracking:
                 results = model.track(

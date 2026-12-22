@@ -109,3 +109,36 @@ def test_process_video_rejects_unknown_algorithm(tmp_path):
             max_frames=1,
             model_path=Path("/nonexistent/yolov8n.pt"),
         )
+
+
+def test_process_video_rejects_video_with_no_readable_frames(tmp_path, monkeypatch):
+    """A valid capture with no frames must not leave partial output artifacts."""
+
+    class EmptyCapture:
+        def isOpened(self):
+            return True
+
+        def get(self, _property):
+            return 0
+
+        def read(self):
+            return False, None
+
+        def release(self):
+            pass
+
+    input_path = tmp_path / "empty.mp4"
+    input_path.write_bytes(b"placeholder")
+    monkeypatch.setattr(vision.cv2, "VideoCapture", lambda _: EmptyCapture())
+    monkeypatch.setattr(vision, "_load_model", lambda _: FakeModel())
+    with pytest.raises(VisionError, match="视频中没有可读取的帧"):
+        process_video(
+            input_path=input_path,
+            output_path=tmp_path / "result.mp4",
+            thumbnail_path=tmp_path / "thumb.jpg",
+            algorithm="yolo",
+            confidence=0.25,
+            iou=0.45,
+            max_frames=3,
+            model_path=Path("/nonexistent/yolov8n.pt"),
+        )

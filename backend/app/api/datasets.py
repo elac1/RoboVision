@@ -120,6 +120,8 @@ async def create_dataset(
         metadata = probe_video(destination)
         if metadata["width"] <= 0 or metadata["height"] <= 0:
             raise ValueError("无法识别视频分辨率")
+        if metadata["frame_count"] <= 0:
+            raise ValueError("视频中没有可读取的帧")
     except Exception as exc:
         destination.unlink(missing_ok=True)
         raise HTTPException(
@@ -199,11 +201,18 @@ def delete_dataset(
             status_code=409,
             detail="该数据集仍有关联实验，请先删除相关实验",
         )
-    file_path = resolve_stored_path(dataset.file_path)
+    try:
+        file_path = resolve_stored_path(dataset.file_path)
+    except ValueError as exc:
+        # Do not turn a corrupt path in an otherwise removable database row
+        # into an unhandled 500 response.  Keep the metadata deletion safe;
+        # there is no trusted filesystem path to remove in this case.
+        file_path = None
     preview_path = _preview_path_for(dataset)
     db.delete(dataset)
     db.commit()
-    file_path.unlink(missing_ok=True)
+    if file_path is not None:
+        file_path.unlink(missing_ok=True)
     preview_path.unlink(missing_ok=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
