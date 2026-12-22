@@ -21,6 +21,7 @@ import {
   Refresh,
   User,
   VideoPlay,
+  WarningFilled,
 } from '@element-plus/icons-vue'
 
 import BaseChart from '@/components/BaseChart.vue'
@@ -49,6 +50,8 @@ const experiment = ref(null)
 const stats = ref(null)
 const lastStatus = ref('')
 const starting = ref(false)
+const videoError = ref(false)
+const videoReloadKey = ref(0)
 
 const detections = ref([])
 const detectionTotal = ref(0)
@@ -123,6 +126,15 @@ const truncatedHint = computed(() => {
   }
   return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。如需处理完整视频，请新建实验并把“最大处理帧数”设为 ${current.source_frames}。`
 })
+
+function handleVideoError() {
+  videoError.value = true
+}
+
+function reloadVideo() {
+  videoError.value = false
+  videoReloadKey.value += 1
+}
 
 const thumbnailSrc = computed(() =>
   experiment.value?.thumbnail_url
@@ -401,6 +413,8 @@ function resetState() {
   stopPolling()
   experiment.value = null
   stats.value = null
+  videoError.value = false
+  videoReloadKey.value = 0
   detections.value = []
   detectionTotal.value = 0
   detectionPage.value = 1
@@ -439,6 +453,7 @@ async function runExperiment() {
     experiment.value = data
     lastStatus.value = 'running'
     stats.value = null
+    videoError.value = false
     detections.value = []
     detectionTotal.value = 0
     detectionPage.value = 1
@@ -531,6 +546,10 @@ watch(experimentId, (nextId, previousId) => {
   if (nextId !== previousId) {
     loadPage()
   }
+})
+
+watch(resultVideoSrc, () => {
+  videoError.value = false
 })
 
 onBeforeUnmount(stopPolling)
@@ -685,12 +704,36 @@ onBeforeUnmount(stopPolling)
           />
           <div v-if="resultVideoSrc" class="video-frame">
             <video
+              v-if="!videoError"
+              :key="videoReloadKey"
               :src="resultVideoSrc"
               :poster="thumbnailSrc || undefined"
               controls
               playsinline
               preload="metadata"
+              @error="handleVideoError"
             />
+            <div v-else class="video-placeholder video-error" role="alert">
+              <el-icon :size="36"><WarningFilled /></el-icon>
+              <strong>结果视频加载失败</strong>
+              <p>
+                结果视频可能已被删除、损坏，或当前浏览器无法解码。请重新运行实验以生成新的结果视频。
+              </p>
+              <el-button
+                v-if="canRun"
+                type="primary"
+                plain
+                :loading="starting"
+                @click="runExperiment"
+              >
+                <el-icon><VideoPlay /></el-icon>
+                重新运行实验
+              </el-button>
+              <el-button v-else type="primary" plain @click="reloadVideo">
+                <el-icon><Refresh /></el-icon>
+                重新加载
+              </el-button>
+            </div>
           </div>
           <div v-else class="video-placeholder">
             <el-icon :size="36"><Film /></el-icon>
@@ -1115,6 +1158,26 @@ onBeforeUnmount(stopPolling)
   margin: 0 0 6px;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.video-error {
+  min-height: 320px;
+  color: #cbd5e1;
+  background: linear-gradient(145deg, #0f172a, #1e293b);
+  border: none;
+  border-radius: 0;
+}
+
+.video-error .el-icon {
+  color: #fbbf24;
+}
+
+.video-error strong {
+  color: #f8fafc;
+}
+
+.video-error p {
+  max-width: 420px;
 }
 
 .info-list {
