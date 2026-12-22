@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import * as echarts from 'echarts'
+import { echarts } from '@/utils/echarts'
 
 import BaseChart from '@/components/BaseChart.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -797,4 +797,3 @@ onMounted(fetchOverview)
   }
 }
 </style>
-

@@ -10,7 +10,7 @@ import {
 } from '@element-plus/icons-vue'
 
 import StatusTag from '@/components/StatusTag.vue'
-import { datasetApi, experimentApi } from '@/api'
+import { datasetApi, experimentApi, systemApi } from '@/api'
 import { getErrorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
 import {
@@ -36,6 +36,7 @@ const algorithmFilter = ref('')
 const datasetFilter = ref(null)
 const onlyMine = ref(false)
 const datasets = ref([])
+const maxFramesLimit = ref(300)
 
 const createVisible = ref(false)
 const createFormRef = ref(null)
@@ -46,7 +47,7 @@ const createForm = reactive({
   algorithm: 'yolo_bytetrack',
   confidence: 0.25,
   iou: 0.45,
-  max_frames: 300,
+  max_frames: maxFramesLimit.value,
   note: '',
 })
 
@@ -65,6 +66,9 @@ const createRules = {
 
 const runningId = ref(null)
 let pollTimer = null
+let fetchSequence = 0
+let activeRequests = 0
+let visibleRequests = 0
 
 const statusOptions = [
   { value: 'pending', label: '待执行' },
@@ -123,6 +127,21 @@ async function fetchDatasets() {
   }
 }
 
+async function fetchConfig() {
+  try {
+    const { data } = await systemApi.config()
+    const value = Number(data.max_process_frames)
+    if (Number.isInteger(value) && value > 0) {
+      maxFramesLimit.value = value
+      if (createForm.max_frames > value) {
+        createForm.max_frames = value
+      }
+    }
+  } catch {
+    // 配置接口不可用时保留默认上限，避免阻断主流程
+  }
+}
+
 function syncPolling() {
   if (hasRunning.value && !pollTimer) {
     pollTimer = window.setInterval(() => fetchData(true), 3000)
@@ -134,7 +153,13 @@ function syncPolling() {
 }
 
 async function fetchData(silent = false) {
+  if (silent && activeRequests > 0) {
+    return
+  }
+  const sequence = ++fetchSequence
+  activeRequests += 1
   if (!silent) {
+    visibleRequests += 1
     loading.value = true
   }
   try {
@@ -147,16 +172,24 @@ async function fetchData(silent = false) {
       dataset_id: datasetFilter.value || undefined,
       mine: onlyMine.value || undefined,
     })
+    if (sequence !== fetchSequence) {
+      return
+    }
     items.value = data.items
     total.value = data.total
     syncPolling()
   } catch (error) {
+    if (sequence !== fetchSequence) {
+      return
+    }
     if (!silent) {
       ElMessage.error(getErrorMessage(error, '加载实验列表失败'))
     }
   } finally {
+    activeRequests = Math.max(0, activeRequests - 1)
     if (!silent) {
-      loading.value = false
+      visibleRequests = Math.max(0, visibleRequests - 1)
+      loading.value = visibleRequests > 0
     }
   }
 }
@@ -193,7 +226,7 @@ function resetCreateForm() {
   createForm.algorithm = 'yolo_bytetrack'
   createForm.confidence = 0.25
   createForm.iou = 0.45
-  createForm.max_frames = 300
+  createForm.max_frames = maxFramesLimit.value
   createForm.note = ''
 }
 
@@ -297,6 +330,7 @@ function openDetail(row) {
 }
 
 onMounted(async () => {
+  await fetchConfig()
   await fetchDatasets()
   if (route.query.dataset_id) {
     const parsed = Number(route.query.dataset_id)
@@ -646,12 +680,12 @@ onBeforeUnmount(() => {
             <el-input-number
               v-model="createForm.max_frames"
               :min="1"
-              :max="300"
+              :max="maxFramesLimit"
               :step="10"
               controls-position="right"
             />
             <span class="muted">
-              最多处理 300 帧；演示时可设小一些以缩短运行时间。
+              最多处理 {{ maxFramesLimit }} 帧；演示时可设小一些以缩短运行时间。
             </span>
           </div>
           <div v-if="framePlanHint" class="under-field-hint">

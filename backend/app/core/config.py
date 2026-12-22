@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables or backend/.env."""
 
     app_name: str = "RoboVision API"
-    app_version: str = "1.0.0"
+    app_version: str = "1.1.0"
     debug: bool = False
 
     database_url: str = (

@@ -2,9 +2,9 @@
 
 **面向机器人应用的视觉感知与目标跟踪系统。**
 
-RoboVision 以计算机视觉为核心，从 OpenCV 图像处理、YOLO 目标检测和 ByteTrack 多目标跟踪起步，通过 Web 平台管理视觉实验、展示算法结果并分析数据。当前仓库完成 **V1.0：视觉实验平台**，后续将按规划逐步扩展到三维视觉、ROS2 与真实机器人集成。
+RoboVision 以计算机视觉为核心，从 OpenCV 图像处理、YOLO 目标检测和 ByteTrack 多目标跟踪起步，通过 Web 平台管理视觉实验、展示算法结果并分析数据。当前仓库完成 **V1.1：在 V1.0 视觉实验平台基础上完成稳定性与性能优化**，后续将按规划逐步扩展到三维视觉、ROS2 与真实机器人集成。
 
-> 完整的长期路线图见 [docs/project-plan.md](docs/project-plan.md)，V1.0 验收记录见 [docs/v1.0-acceptance.md](docs/v1.0-acceptance.md)。
+> 完整的长期路线图见 [docs/project-plan.md](docs/project-plan.md)，V1.0 验收记录见 [docs/v1.0-acceptance.md](docs/v1.0-acceptance.md)，V1.1 验收记录见 [docs/v1.1-acceptance.md](docs/v1.1-acceptance.md)。
 
 ![RoboVision 工作台](docs/images/dashboard.png)
 
@@ -22,9 +22,19 @@ RoboVision 以计算机视觉为核心，从 OpenCV 图像处理、YOLO 目标�
 | 数据看板 | 用户/数据集/实验/检测/轨迹汇总、实验状态分布、目标类别分布、最近实验 |
 | 工程化 | 分层后端、MySQL 四表设计、建表脚本、种子数据、Pytest 测试、Vue 3 前端、接口文档 |
 
-V1.0 的完整业务闭环：
+完整业务闭环：
 
 **登录 → 上传视频 → 创建实验并选择算法 → 执行检测与跟踪 → 查看结果与统计 → 保存实验记录 → 查询历史实验。**
+
+## V1.1 稳定性与性能改进
+
+V1.1 不扩大业务范围，重点补齐 V1.0 遗留的可靠性与首屏性能问题：
+
+- 结果视频不可用时显示明确错误提示，并可重新运行或重新加载；
+- 实验列表与实验详情轮询增加防重叠保护，避免慢请求堆积；
+- 最大处理帧数统一由后端 `MAX_PROCESS_FRAMES` 配置，并通过 `/api/config` 透传给前端；
+- 服务启动时清理未被任何实验引用的结果视频和缩略图；
+- 主布局与页面采用路由懒加载，ECharts 改为按需注册，降低图表 chunk 体积。
 
 ## 页面
 
@@ -211,7 +221,7 @@ npm run dev
 - 实验算法可选：
   - `YOLO 目标检测`：只做检测，不分配跟踪 ID。
   - `YOLO + ByteTrack`：检测后做多目标跟踪，记录 Track ID。
-- 单次实验默认最多处理 300 帧，可在创建实验时调整；数值越大，耗时越长。
+- 单次实验默认最多处理 300 帧；上限由 `backend/.env` 的 `MAX_PROCESS_FRAMES` 控制，前端通过 `GET /api/config` 获取并同步，数值越大耗时越长。
 - 处理结果视频会同时保存缩略图、逐帧检测结果和类别/轨迹统计。
 - 数据集仍被实验引用时不能删除；正在运行的实验不能删除或重复执行。
 
@@ -223,6 +233,7 @@ npm run dev
 - 现场演示脚本：[docs/demo-guide.md](docs/demo-guide.md)
 - 实训报告：[docs/training-report.md](docs/training-report.md)
 - 长期规划：[docs/project-plan.md](docs/project-plan.md)
+- V1.1 验收记录：[docs/v1.1-acceptance.md](docs/v1.1-acceptance.md)
 
 数据表共 4 张：`users`、`datasets`、`experiments`、`detection_results`，包含 4 个外键关系，满足多表关联、条件查询与聚合统计需求。
 
@@ -246,7 +257,7 @@ cd backend
 pytest -q
 ```
 
-当前测试覆盖健康检查、注册/登录/刷新、管理员用户管理等认证流程，也覆盖数据集上传、权限、媒体访问、实验运行与统计、错误状态和视觉服务核心逻辑。当前基线为 **12 项通过**。
+当前测试覆盖健康检查、注册/登录/刷新、管理员用户管理等认证流程，也覆盖数据集上传、权限、媒体访问、实验运行与统计、错误状态、配置透传、孤儿结果清理、HEVC 预览转码和视觉服务核心逻辑。当前基线为 **17 项通过**。
 
 > 测试会清空 `robovision_test` 中的业务表。不要把 `TEST_DATABASE_URL` 指向正式库。若测试端口不是 3307，可通过环境变量覆盖：
 >
@@ -272,7 +283,7 @@ python scripts/download_model.py
 
 ### 数据库连接失败
 
-检查 `backend/.env` 中的 `DATABASE_URL`、MySQL 端口、用户名密码，以及 `robovision` 用户是否有对应主机的权限。V1.0 使用 MySQL 8.0 验证。
+检查 `backend/.env` 中的 `DATABASE_URL`、MySQL 端口、用户名密码，以及 `robovision` 用户是否有对应主机的权限。V1.0/V1.1 使用 MySQL 8.0 验证。
 
 ### 视频处理失败
 
@@ -287,11 +298,12 @@ ByteTrack 所需的 `lap` 已固定在 `requirements.txt` 中，重新安装依�
 
 ### 前端构建提示 chunk 过大
 
-ECharts 会生成较大的图表 chunk，Vite 会给出 chunk 大小提示，但不影响构建和运行。后续可在 V2.0 引入按需加载优化。
+ECharts 已改为按需注册，图表 chunk 体积已明显下降。Vite 仍可能提示主入口 chunk 较大，主要来自 Element Plus；这不影响构建和运行，后续可在 V2.0 继续做组件级按需引入。
 
 ## 版本与路线
 
-- **V1.0（当前）**：视觉实验平台、YOLO 检测、ByteTrack 跟踪、结果分析、角色与 CRUD。
+- **V1.0**：视觉实验平台、YOLO 检测、ByteTrack 跟踪、结果分析、角色与 CRUD。
+- **V1.1（当前）**：结果视频错误提示、轮询防重叠、最大帧数配置统一、孤儿结果清理、路由懒加载与 ECharts 拆包。
 - **V2.0**：视觉算法能力增强、模型对比与评测体系。
 - **V3.0**：RGB-D 深度相机、三维定位与点云。
 - **V4.0**：ROS2 节点与真实机器人集成。
@@ -301,4 +313,4 @@ ECharts 会生成较大的图表 chunk，Vite 会给出 chunk 大小提示，但
 
 ## 致谢
 
-V1.0 使用了 [Ultralytics](https://github.com/ultralytics/ultralytics)、[ByteTrack](https://github.com/ifzhang/ByteTrack)、[OpenCV](https://opencv.org/)、[FastAPI](https://fastapi.tiangolo.com/)、[Vue](https://vuejs.org/) 和 [Element Plus](https://element-plus.org/) 等开源项目。
+项目使用了 [Ultralytics](https://github.com/ultralytics/ultralytics)、[ByteTrack](https://github.com/ifzhang/ByteTrack)、[OpenCV](https://opencv.org/)、[FastAPI](https://fastapi.tiangolo.com/)、[Vue](https://vuejs.org/) 和 [Element Plus](https://element-plus.org/) 等开源项目。

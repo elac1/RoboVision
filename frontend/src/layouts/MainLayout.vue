@@ -122,7 +122,7 @@ watch(
       <div class="sidebar-footer">
         <div class="version-pill">
           <span class="version-dot" />
-          V1.0 · 视觉实验平台
+          V1.1 · 视觉实验平台
         </div>
         <p>从检测到跟踪，让机器人看懂世界。</p>
       </div>
@@ -182,4 +182,3 @@ watch(
     </div>
   </div>
 </template>
-

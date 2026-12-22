@@ -1,3 +1,4 @@
+from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models import User
 
@@ -28,6 +29,16 @@ def test_health_and_root(client):
     response = client.get("/")
     assert response.status_code == 200
     assert response.json()["name"] == "RoboVision API"
+
+
+def test_public_config(client):
+    response = client.get("/api/config")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["app_name"] == "RoboVision API"
+    assert payload["max_process_frames"] == settings.max_process_frames
+    assert payload["max_upload_mb"] == settings.max_upload_mb
+    assert payload["allowed_video_extensions"]
 
 
 def test_register_login_refresh_and_me(client):

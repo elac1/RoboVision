@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import router as api_router
 from app.core.config import settings
+from app.services.cleanup import cleanup_orphan_result_files
 from app.services.experiment_runner import mark_interrupted_experiments
 
 logging.basicConfig(
@@ -24,6 +25,12 @@ async def lifespan(app: FastAPI):
             logger.warning("Marked %s interrupted experiment(s) as failed", interrupted)
     except Exception:
         logger.exception("Could not check interrupted experiments at startup")
+    try:
+        removed = cleanup_orphan_result_files()
+        if removed:
+            logger.info("Removed %s orphan result file(s)", removed)
+    except Exception:
+        logger.exception("Could not clean orphan result files at startup")
     yield
 
 
@@ -53,4 +60,3 @@ def root() -> dict:
         "docs": "/docs",
         "api": "/api",
     }
-

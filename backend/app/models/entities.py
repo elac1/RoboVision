@@ -17,6 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.mysql import BIGINT, INTEGER, TINYINT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.config import settings
 from app.core.database import Base
 
 
@@ -102,7 +103,11 @@ class Experiment(Base):
     )
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.25)
     iou: Mapped[float] = mapped_column(Float, nullable=False, default=0.45)
-    max_frames: Mapped[int] = mapped_column(INTEGER(unsigned=True), nullable=False, default=300)
+    max_frames: Mapped[int] = mapped_column(
+        INTEGER(unsigned=True),
+        nullable=False,
+        default=settings.max_process_frames,
+    )
     model_name: Mapped[str] = mapped_column(String(80), nullable=False, default="yolov8n.pt")
 
     total_frames: Mapped[int] = mapped_column(INTEGER(unsigned=True), nullable=False, default=0)

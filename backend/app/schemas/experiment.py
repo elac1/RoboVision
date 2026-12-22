@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.config import settings
+
 
 class ExperimentCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)
@@ -11,7 +13,19 @@ class ExperimentCreate(BaseModel):
     algorithm: Literal["yolo", "yolo_bytetrack"] = "yolo_bytetrack"
     confidence: float = Field(default=0.25, ge=0.01, le=0.99)
     iou: float = Field(default=0.45, ge=0.05, le=0.95)
-    max_frames: int = Field(default=300, ge=1, le=300)
+    max_frames: int = Field(
+        default_factory=lambda: settings.max_process_frames,
+        ge=1,
+    )
+
+    @field_validator("max_frames")
+    @classmethod
+    def validate_max_frames(cls, value: int) -> int:
+        if value > settings.max_process_frames:
+            raise ValueError(
+                f"最大处理帧数不能超过 {settings.max_process_frames}"
+            )
+        return value
 
     @field_validator("name")
     @classmethod
