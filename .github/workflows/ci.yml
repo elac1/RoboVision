@@ -35,6 +35,10 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
 
+      - name: 检查脚本语法
+        working-directory: .
+        run: bash -n scripts/common.sh scripts/start.sh scripts/stop.sh
+
       - name: 设置 Python
         uses: actions/setup-python@v5
         with:

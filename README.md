@@ -115,6 +115,7 @@ RoboVision/
 │   ├── api.md                   # 接口说明
 │   ├── demo-guide.md            # 5–8 分钟演示脚本
 │   └── images/                  # 页面截图
+├── scripts/                     # 一键启动与停止脚本
 ├── samples/demo.mp4             # 自带示例视频
 ├── runtime/                     # 上传、结果、测试临时文件（不提交 Git）
 ├── .env.example
@@ -124,6 +125,8 @@ RoboVision/
 ## 快速开始
 
 已在 Linux 下使用 Python 3.11、Node.js 24、MySQL 8.0.46 和 ffmpeg 验证。
+
+> 已完成下面的首次安装和数据库初始化？在项目根目录运行 `./scripts/start.sh` 即可启动全部服务，见“一键启动与停止”。
 
 ### 1. 准备数据库
 
@@ -214,6 +217,36 @@ npm run dev
 | 普通用户 | `demo` | `Demo@12345` |
 
 首次使用建议修改演示账号密码。管理员可以管理用户、查看全部数据集和实验，并操作他人的记录；普通用户只能修改或删除自己创建的数据集和实验。
+
+### 8. 一键启动与停止（完成首次配置后）
+
+完成第 1–4 步的数据库初始化与后端依赖安装，并在 `frontend` 目录执行第 6 步中的 `npm install`（无需执行 `npm run dev`）后，可以在项目根目录直接启动全部服务：
+
+```bash
+./scripts/start.sh
+```
+
+脚本会按顺序处理：
+
+1. 检查 `.venv`、前端依赖、`backend/.env` 和基础命令；
+2. 读取 `DATABASE_URL`：如果 MySQL 端口未监听，且本机存在项目自带的 MySQL（`.local/mysql8` 与 `runtime/mysql-data`），自动启动它；否则复用已有 MySQL；
+3. 启动 FastAPI 与 Vite，等待健康检查通过；
+4. 检测到图形桌面时打开浏览器，并输出访问地址、演示账号和日志目录；
+5. 启动完成后脚本会保持运行，按 `Ctrl+C` 停止本次启动的服务。
+
+再次执行会复用已经运行的服务，不会重复启动。脚本不负责安装依赖、创建数据库和下载模型。
+
+日志写入 `logs/`：`backend.log`、`frontend.log`、`mysql-local.log`。
+
+如果启动脚本被异常终止（例如终端被强制关闭），可以使用下面的命令兜底清理由脚本拉起的服务：
+
+```bash
+./scripts/stop.sh
+```
+
+- 后端和前端通过 `.run/backend.pid`、`.run/frontend.pid` 识别和停止；
+- MySQL 只有在由 `start.sh` 启动时才会停止（`.run/mysql.started-by-script`），否则保持运行；
+- 不希望自动打开浏览器时，可使用 `ROBOVISION_NO_BROWSER=1 ./scripts/start.sh`。
 
 ## 使用说明
 
