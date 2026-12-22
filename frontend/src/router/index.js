@@ -1,7 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import MainLayout from '@/layouts/MainLayout.vue'
-
 const routes = [
   {
     path: '/login',
@@ -17,7 +15,7 @@ const routes = [
   },
   {
     path: '/',
-    component: MainLayout,
+    component: () => import('@/layouts/MainLayout.vue'),
     redirect: '/dashboard',
     children: [
       {
@@ -89,4 +87,3 @@ router.beforeEach((to) => {
 })
 
 export default router
-

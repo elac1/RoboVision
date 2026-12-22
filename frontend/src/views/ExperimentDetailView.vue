@@ -26,7 +26,7 @@ import {
 
 import BaseChart from '@/components/BaseChart.vue'
 import StatusTag from '@/components/StatusTag.vue'
-import { experimentApi } from '@/api'
+import { experimentApi, systemApi } from '@/api'
 import { getErrorMessage } from '@/api/http'
 import { useAuth } from '@/stores/auth'
 import {
@@ -46,6 +46,7 @@ const experimentId = computed(() => Number(route.params.id))
 
 const loading = ref(true)
 const loadError = ref('')
+const maxFramesLimit = ref(300)
 const experiment = ref(null)
 const stats = ref(null)
 const lastStatus = ref('')
@@ -61,6 +62,9 @@ const classFilter = ref('')
 const trackedFilter = ref('')
 const loadingDetections = ref(false)
 let pollTimer = null
+let loadSequence = 0
+let activeLoads = 0
+let visibleLoads = 0
 
 const editVisible = ref(false)
 const editFormRef = ref(null)
@@ -121,8 +125,8 @@ const truncatedHint = computed(() => {
   ) {
     return ''
   }
-  if (current.source_frames > 300) {
-    return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。受系统上限 300 帧限制，单次实验最多处理 300 帧。`
+  if (current.source_frames > maxFramesLimit.value) {
+    return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。受系统上限 ${maxFramesLimit.value} 帧限制，单次实验最多处理 ${maxFramesLimit.value} 帧。`
   }
   return `结果视频只包含已处理的 ${current.processed_frames} 帧（原视频共 ${current.source_frames} 帧）。如需处理完整视频，请新建实验并把“最大处理帧数”设为 ${current.source_frames}。`
 })
@@ -349,6 +353,18 @@ async function fetchDetections(silent = false) {
   }
 }
 
+async function fetchConfig() {
+  try {
+    const { data } = await systemApi.config()
+    const value = Number(data.max_process_frames)
+    if (Number.isInteger(value) && value > 0) {
+      maxFramesLimit.value = value
+    }
+  } catch {
+    // 配置接口不可用时保留默认上限，避免阻断主流程
+  }
+}
+
 async function refreshResults() {
   try {
     const { data } = await experimentApi.stats(experimentId.value)
@@ -366,11 +382,20 @@ async function loadExperiment({ silent = false, initial = false } = {}) {
     loading.value = false
     return
   }
+  if (silent && activeLoads > 0) {
+    return
+  }
+  const sequence = ++loadSequence
+  activeLoads += 1
   if (!silent) {
+    visibleLoads += 1
     loading.value = true
   }
   try {
     const { data } = await experimentApi.get(id)
+    if (sequence !== loadSequence) {
+      return
+    }
     experiment.value = data
     loadError.value = ''
     if (data.status === 'running') {
@@ -392,6 +417,9 @@ async function loadExperiment({ silent = false, initial = false } = {}) {
       }
     }
   } catch (error) {
+    if (sequence !== loadSequence) {
+      return
+    }
     if (silent) {
       if (error.response?.status === 404) {
         stopPolling()
@@ -403,8 +431,10 @@ async function loadExperiment({ silent = false, initial = false } = {}) {
       loadError.value = getErrorMessage(error, '加载实验详情失败')
     }
   } finally {
+    activeLoads = Math.max(0, activeLoads - 1)
     if (!silent) {
-      loading.value = false
+      visibleLoads = Math.max(0, visibleLoads - 1)
+      loading.value = visibleLoads > 0
     }
   }
 }
@@ -540,7 +570,10 @@ function goBack() {
   router.push('/experiments')
 }
 
-onMounted(loadPage)
+onMounted(() => {
+  loadPage()
+  fetchConfig()
+})
 
 watch(experimentId, (nextId, previousId) => {
   if (nextId !== previousId) {

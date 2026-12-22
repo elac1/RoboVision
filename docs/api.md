@@ -143,7 +143,7 @@ GET /api/experiments/1/result-video?token=<access_token>
 - `algorithm`：`yolo` 或 `yolo_bytetrack`。
 - `confidence`：0.01–0.99。
 - `iou`：0.05–0.95。
-- `max_frames`：1–300，默认 300；结果视频只包含已处理的帧，超出该值的部分会被截断。
+- `max_frames`：1–`MAX_PROCESS_FRAMES`（默认 300），不传时使用配置值；结果视频只包含已处理的帧，超出该值的部分会被截断。
 
 检测记录查询参数：
 
@@ -200,8 +200,21 @@ GET /api/experiments/1/result-video?token=<access_token>
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| `GET` | `/config` | 公共配置：应用版本、最大处理帧数、上传限制和允许的视频扩展名 |
 | `GET` | `/health` | 健康检查，执行一次 `SELECT 1` |
 | `GET` | `/` | 服务根信息，返回版本和文档地址 |
+
+`/config` 无需登录，用于让前端跟随后端 `MAX_PROCESS_FRAMES`、`MAX_UPLOAD_MB` 和允许扩展名的配置：
+
+```json
+{
+  "app_name": "RoboVision API",
+  "app_version": "1.1.0",
+  "max_process_frames": 300,
+  "max_upload_mb": 200,
+  "allowed_video_extensions": [".avi", ".mkv", ".mov", ".mp4", ".webm"]
+}
+```
 
 ## 状态码约定
 

@@ -1,6 +1,6 @@
 # 数据库设计
 
-RoboVision V1.0 使用 MySQL 8.0，数据库字符集为 `utf8mb4`，排序规则为 `utf8mb4_unicode_ci`。正式建表脚本在 [backend/sql/schema.sql](../backend/sql/schema.sql)。
+RoboVision V1.0/V1.1 使用 MySQL 8.0，数据库字符集为 `utf8mb4`，排序规则为 `utf8mb4_unicode_ci`。正式建表脚本在 [backend/sql/schema.sql](../backend/sql/schema.sql)。
 
 ## 1. 实体关系
 
@@ -108,7 +108,7 @@ erDiagram
 | `status` | `ENUM('pending','running','completed','failed')` | NOT NULL, 默认 `pending` | 执行状态 |
 | `confidence` | `FLOAT` | NOT NULL | 置信度阈值 |
 | `iou` | `FLOAT` | NOT NULL | NMS IoU 阈值 |
-| `max_frames` | `INT UNSIGNED` | NOT NULL | 最大处理帧数 |
+| `max_frames` | `INT UNSIGNED` | NOT NULL | 最大处理帧数；应用层上限由 `MAX_PROCESS_FRAMES` 提供（默认 300） |
 | `model_name` | `VARCHAR(80)` | NOT NULL | 模型文件名 |
 | `total_frames` | `INT UNSIGNED` | NOT NULL | 数据集总帧数 |
 | `processed_frames` | `INT UNSIGNED` | NOT NULL | 实际处理帧数 |
@@ -161,7 +161,7 @@ erDiagram
 
 ## 4. 代表性 SQL 查询
 
-以下查询均在 V1.0 的数据库中验证通过。
+以下查询均在 V1.0/V1.1 的数据库中验证通过。
 
 ### 4.1 多表连接：实验列表
 

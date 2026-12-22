@@ -38,3 +38,7 @@ export const userApi = {
 export const dashboardApi = {
   overview: () => http.get('/dashboard/overview'),
 }
+
+export const systemApi = {
+  config: () => http.get('/config'),
+}

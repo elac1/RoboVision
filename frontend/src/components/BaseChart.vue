@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import * as echarts from 'echarts'
+import { echarts } from '@/utils/echarts'
 
 const props = defineProps({
   option: { type: Object, required: true },
@@ -45,4 +45,3 @@ onBeforeUnmount(() => {
 <template>
   <div ref="chartRef" class="base-chart" :style="{ height }" />
 </template>
-

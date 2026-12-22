@@ -5,6 +5,8 @@ import time
 import app.services.experiment_runner as runner_module
 import pytest
 
+from app.core.config import settings
+from app.services.cleanup import cleanup_orphan_result_files
 from app.services.video_io import (
     is_browser_playable,
     probe_stream_codecs,
@@ -389,6 +391,67 @@ def test_experiment_permissions(client, sample_video):
         f"/api/experiments/{experiment_id}/run",
         headers=other_headers,
     ).status_code == 403
+
+
+def test_experiment_uses_configured_max_frames(client, sample_video):
+    session = register_user(client, username="frame_limit")
+    headers = auth_headers(session["access_token"])
+    dataset = upload_dataset(client, headers, sample_video)
+
+    created = client.post(
+        "/api/experiments",
+        headers=headers,
+        json={"name": "默认帧数实验", "dataset_id": dataset["id"]},
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["max_frames"] == settings.max_process_frames
+
+    rejected = client.post(
+        "/api/experiments",
+        headers=headers,
+        json={
+            "name": "超过帧数实验",
+            "dataset_id": dataset["id"],
+            "max_frames": settings.max_process_frames + 1,
+        },
+    )
+    assert rejected.status_code == 422
+
+
+def test_orphan_result_cleanup_preserves_referenced_files(
+    client,
+    sample_video,
+    monkeypatch,
+):
+    session = register_user(client, username="result_cleaner")
+    headers = auth_headers(session["access_token"])
+    dataset = upload_dataset(client, headers, sample_video)
+    created = client.post(
+        "/api/experiments",
+        headers=headers,
+        json={"name": "结果文件清理实验", "dataset_id": dataset["id"]},
+    )
+    experiment_id = created.json()["id"]
+
+    monkeypatch.setattr(runner_module, "process_video", fake_process_video)
+    run = client.post(f"/api/experiments/{experiment_id}/run", headers=headers)
+    assert run.status_code == 200, run.text
+    completed = wait_for_status(client, headers, experiment_id, "completed")
+    assert completed["has_result"] is True
+
+    result_video = settings.result_dir / f"experiment_{experiment_id}.mp4"
+    thumbnail = settings.result_dir / f"experiment_{experiment_id}.jpg"
+    orphan = settings.result_dir / f"experiment_{experiment_id}_orphan.mp4"
+    orphan.write_bytes(b"orphan-result")
+    assert result_video.is_file()
+    assert thumbnail.is_file()
+
+    removed = cleanup_orphan_result_files()
+
+    assert removed >= 1
+    assert not orphan.exists()
+    assert result_video.is_file()
+    assert thumbnail.is_file()
 
 
 def _make_hevc_video(directory):
