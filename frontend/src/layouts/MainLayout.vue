@@ -15,6 +15,7 @@ const navItems = [
   { path: '/dashboard', label: '工作台总览', icon: 'DataAnalysis' },
   { path: '/datasets', label: '数据集管理', icon: 'FolderOpened' },
   { path: '/experiments', label: '视觉实验', icon: 'VideoPlay' },
+  { path: '/camera', label: '实时相机', icon: 'VideoCamera' },
   { path: '/users', label: '用户管理', icon: 'UserFilled', admin: true },
 ]
 
@@ -122,7 +123,7 @@ watch(
       <div class="sidebar-footer">
         <div class="version-pill">
           <span class="version-dot" />
-          V1.1 · 视觉实验平台
+          V1.2 · 视觉实验平台
         </div>
         <p>从检测到跟踪，让机器人看懂世界。</p>
       </div>

@@ -37,6 +37,12 @@ const routes = [
         meta: { title: '视觉实验' },
       },
       {
+        path: 'camera',
+        name: 'camera',
+        component: () => import('@/views/LiveCameraView.vue'),
+        meta: { title: '实时相机' },
+      },
+      {
         path: 'experiments/:id',
         name: 'experiment-detail',
         component: () => import('@/views/ExperimentDetailView.vue'),

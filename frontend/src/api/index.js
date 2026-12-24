@@ -42,3 +42,10 @@ export const dashboardApi = {
 export const systemApi = {
   config: () => http.get('/config'),
 }
+
+export const visionApi = {
+  detectFrame: (formData) =>
+    http.post('/vision/detect-frame', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+}
