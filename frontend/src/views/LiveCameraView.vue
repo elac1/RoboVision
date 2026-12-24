@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   FolderOpened,
+  Switch,
   Upload,
   VideoCamera,
   VideoPause,
@@ -27,6 +28,7 @@ const cameraError = ref('')
 const stream = ref(null)
 const videoAspect = ref('16 / 9')
 const videoSize = ref('')
+const mirrorEnabled = ref(true)
 
 const confidence = ref(0.25)
 const iou = ref(0.45)
@@ -118,7 +120,9 @@ function drawDetections(items) {
   context.textBaseline = 'middle'
 
   items.forEach((item) => {
-    const [x1, y1, x2, y2] = item.bbox
+    const [rawX1, y1, rawX2, y2] = item.bbox
+    const x1 = mirrorEnabled.value ? canvas.width - rawX2 : rawX1
+    const x2 = mirrorEnabled.value ? canvas.width - rawX1 : rawX2
     const color = classColor(item.class_name)
     context.strokeStyle = color
     context.strokeRect(x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1))
@@ -136,6 +140,11 @@ function drawDetections(items) {
     context.fillStyle = '#06121f'
     context.fillText(label, x1 + 7, labelTop + labelHeight / 2 + 1)
   })
+}
+
+function toggleMirror() {
+  mirrorEnabled.value = !mirrorEnabled.value
+  drawDetections(detections.value)
 }
 
 function handleVideoMetadata() {
@@ -667,6 +676,16 @@ onBeforeUnmount(() => {
           </div>
           <div class="camera-actions">
             <el-button
+              plain
+              :type="mirrorEnabled ? 'primary' : ''"
+              :aria-pressed="mirrorEnabled"
+              title="水平镜像预览（不影响录制文件）"
+              @click="toggleMirror"
+            >
+              <el-icon><Switch /></el-icon>
+              {{ mirrorEnabled ? '镜像：开' : '镜像：关' }}
+            </el-button>
+            <el-button
               v-if="!cameraActive"
               type="primary"
               :loading="cameraStarting"
@@ -699,6 +718,7 @@ onBeforeUnmount(() => {
           <video
             ref="videoEl"
             v-show="cameraActive"
+            :class="{ 'is-mirrored': mirrorEnabled }"
             muted
             playsinline
             autoplay
@@ -835,8 +855,8 @@ onBeforeUnmount(() => {
             </el-tag>
           </div>
           <p class="panel-description">
-            录制保存的是摄像头原始画面，不包含检测框。上传后成为共享数据集，
-            其他成员可以基于它创建实验。
+            录制保存的是摄像头原始画面（不受镜像预览影响），不包含检测框。
+            上传后成为共享数据集，其他成员可以基于它创建实验。
           </p>
           <div v-if="recording" class="record-status">
             <span class="record-dot" />
@@ -994,6 +1014,10 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: contain;
   background: #020617;
+}
+
+.camera-stage video.is-mirrored {
+  transform: scaleX(-1);
 }
 
 .camera-stage canvas {
