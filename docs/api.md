@@ -5,6 +5,7 @@
 - 认证方式：`Authorization: Bearer <access_token>`
 - 响应格式：JSON；分页接口统一返回 `{ items, total, page, page_size }`。
 - 错误格式：`{ "detail": "错误说明" }`。
+- 平台定位：所有登录用户共享查看数据集与实验结果；修改/删除等写操作由所属者和管理员执行，具体权限见各接口。
 
 媒体类接口（数据集视频、实验结果视频、缩略图）允许把令牌放在查询参数中，例如：
 
@@ -94,11 +95,12 @@ GET /api/experiments/1/result-video?token=<access_token>
 
 限制与规则：
 
+- 所有登录用户可查看和播放共享数据集；修改/删除仅限上传者或管理员。
 - 扩展名：`.mp4`、`.avi`、`.mov`、`.mkv`、`.webm`。
 - 默认文件大小上限 200 MB。
-- 上传后解析视频分辨率、帧数、时长。
+- 上传后解析视频分辨率、帧数、时长；浏览器 `MediaRecorder` 生成的无 duration/帧数 WebM 会逐帧计数并估算时长。
 - 数据集仍被实验引用时，删除返回 409。
-- 只能修改/删除自己上传的数据集，管理员例外；查看和播放不限制创建者。
+- 只能修改/删除自己上传的数据集，管理员例外；所有登录用户都可以查看和播放。
 
 ## 实验
 
@@ -160,6 +162,45 @@ GET /api/experiments/1/result-video?token=<access_token>
 - 正在运行或已完成的实验不能再次执行，返回 409。
 - 正在运行的实验不能删除，返回 409。
 
+## 实时视觉
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| `POST` | `/vision/detect-frame` | 登录用户 | 对单张实时帧执行 YOLO 检测，不保存图片或检测记录 |
+
+请求使用 `multipart/form-data`：
+
+- `image`：必填，JPEG/PNG 图片帧，最大 10 MB。
+- `confidence`：可选，默认 0.25，范围 0.01–0.99。
+- `iou`：可选，默认 0.45，范围 0.05–0.95。
+
+响应示例：
+
+```json
+{
+  "width": 1280,
+  "height": 720,
+  "detection_count": 2,
+  "detections": [
+    {
+      "class_name": "person",
+      "confidence": 0.9312,
+      "bbox": [100.5, 80.2, 300.0, 480.4]
+    }
+  ],
+  "model_name": "yolov8n.pt",
+  "elapsed_ms": 23
+}
+```
+
+`bbox` 为原始帧像素坐标 `[x1, y1, x2, y2]`。该接口只做推理，不写入数据库；前端约每秒发送 2 帧，且上一次请求未返回时不会继续发送。
+
+错误：
+
+- 400：图片为空、内容不是图片或无法解析。
+- 413：单帧超过 10 MB。
+- 503：模型文件不存在或加载失败。
+
 ## 用户管理
 
 只有管理员可以访问以下接口，普通用户访问会返回 403：
@@ -209,7 +250,7 @@ GET /api/experiments/1/result-video?token=<access_token>
 ```json
 {
   "app_name": "RoboVision API",
-  "app_version": "1.1.0",
+  "app_version": "1.2.0",
   "max_process_frames": 300,
   "max_upload_mb": 200,
   "allowed_video_extensions": [".avi", ".mkv", ".mov", ".mp4", ".webm"]

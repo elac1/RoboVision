@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import auth, dashboard, datasets, experiments, users
+from app.api import auth, dashboard, datasets, experiments, users, vision
 from app.core.config import settings
 from app.core.database import get_db
 
@@ -36,3 +36,4 @@ router.include_router(datasets.router)
 router.include_router(experiments.router)
 router.include_router(users.router)
 router.include_router(dashboard.router)
+router.include_router(vision.router)

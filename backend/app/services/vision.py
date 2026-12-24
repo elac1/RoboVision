@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import cv2
+import numpy as np
 
 from app.core.config import settings
 
@@ -30,6 +32,12 @@ class VisionError(RuntimeError):
     pass
 
 
+_LIVE_MODEL: Any | None = None
+_LIVE_MODEL_PATH: Path | None = None
+_LIVE_MODEL_LOCK = threading.Lock()
+_LIVE_PREDICT_LOCK = threading.Lock()
+
+
 def _load_model(model_path: Path) -> Any:
     try:
         from ultralytics import YOLO
@@ -45,6 +53,22 @@ def _load_model(model_path: Path) -> Any:
         return YOLO(str(model_path))
     except Exception as exc:  # pragma: no cover - depends on model file
         raise VisionError(f"加载 YOLO 模型失败：{exc}") from exc
+
+
+def _live_model(model_path: Path) -> Any:
+    """Return a cached detector for the live-camera endpoint.
+
+    Video experiments keep their own model instance because ByteTrack tracking
+    state must not be shared between background jobs.  Live-camera requests are
+    stateless detections, so one cached instance is reused for all frames.
+    """
+
+    global _LIVE_MODEL, _LIVE_MODEL_PATH
+    with _LIVE_MODEL_LOCK:
+        if _LIVE_MODEL is None or _LIVE_MODEL_PATH != model_path:
+            _LIVE_MODEL = _load_model(model_path)
+            _LIVE_MODEL_PATH = model_path
+        return _LIVE_MODEL
 
 
 def _class_color(class_name: str) -> tuple[int, int, int]:
@@ -86,6 +110,89 @@ def _draw_detections(
             1,
             cv2.LINE_AA,
         )
+
+
+def detect_frame(
+    image_bytes: bytes,
+    confidence: float,
+    iou: float,
+    model_path: Path,
+) -> dict[str, Any]:
+    """Run YOLO detection on one browser-camera frame."""
+
+    started_at = time.perf_counter()
+    if not image_bytes:
+        raise VisionError("图片内容为空")
+
+    try:
+        frame = cv2.imdecode(
+            np.frombuffer(image_bytes, dtype=np.uint8),
+            cv2.IMREAD_COLOR,
+        )
+    except cv2.error as exc:
+        raise VisionError("无法解析图片，请上传 JPEG 或 PNG 格式的图片") from exc
+    if frame is None:
+        raise VisionError("无法解析图片，请上传 JPEG 或 PNG 格式的图片")
+
+    source_height, source_width = frame.shape[:2]
+    max_side = 1280
+    scale = min(1.0, max_side / max(source_width, source_height))
+    inference_frame = frame
+    if scale < 1.0:
+        inference_frame = cv2.resize(
+            frame,
+            (
+                max(1, round(source_width * scale)),
+                max(1, round(source_height * scale)),
+            ),
+            interpolation=cv2.INTER_AREA,
+        )
+
+    with _LIVE_PREDICT_LOCK:
+        model = _live_model(model_path)
+        results = model.predict(
+            inference_frame,
+            conf=confidence,
+            iou=iou,
+            device=settings.yolo_device,
+            verbose=False,
+        )
+
+    detections: list[dict[str, Any]] = []
+    result = results[0] if results else None
+    boxes = getattr(result, "boxes", None) if result is not None else None
+    names = getattr(result, "names", {}) if result is not None else {}
+    if boxes is not None and len(boxes) > 0:
+        coordinates = boxes.xyxy.detach().cpu().numpy()
+        confidences = boxes.conf.detach().cpu().numpy()
+        classes = boxes.cls.detach().cpu().numpy().astype(int)
+        for coordinate, score, class_index in zip(
+            coordinates, confidences, classes
+        ):
+            bbox: list[float] = []
+            for index, value in enumerate(coordinate):
+                limit = source_width if index % 2 == 0 else source_height
+                resolved = float(value) / scale
+                bbox.append(round(min(max(resolved, 0.0), float(limit)), 1))
+            detections.append(
+                {
+                    "class_name": str(
+                        names.get(int(class_index), int(class_index))
+                    ),
+                    "confidence": round(float(score), 4),
+                    "bbox": bbox,
+                }
+            )
+
+    elapsed_ms = round((time.perf_counter() - started_at) * 1000)
+    return {
+        "width": int(source_width),
+        "height": int(source_height),
+        "detection_count": len(detections),
+        "detections": detections,
+        "model_name": model_path.name,
+        "elapsed_ms": elapsed_ms,
+    }
 
 
 class _VideoWriter:

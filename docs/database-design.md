@@ -1,6 +1,6 @@
 # 数据库设计
 
-RoboVision V1.0/V1.1 使用 MySQL 8.0，数据库字符集为 `utf8mb4`，排序规则为 `utf8mb4_unicode_ci`。正式建表脚本在 [backend/sql/schema.sql](../backend/sql/schema.sql)。
+RoboVision V1.0–V1.2 使用 MySQL 8.0，数据库字符集为 `utf8mb4`，排序规则为 `utf8mb4_unicode_ci`。V1.2 的实时相机检测不写入数据库，录制视频仍保存为数据集。正式建表脚本在 [backend/sql/schema.sql](../backend/sql/schema.sql)。
 
 ## 1. 实体关系
 
@@ -161,7 +161,7 @@ erDiagram
 
 ## 4. 代表性 SQL 查询
 
-以下查询均在 V1.0/V1.1 的数据库中验证通过。
+以下查询均在 V1.0–V1.2 的数据库中验证通过。
 
 ### 4.1 多表连接：实验列表
 

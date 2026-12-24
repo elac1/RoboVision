@@ -142,3 +142,27 @@ def test_process_video_rejects_video_with_no_readable_frames(tmp_path, monkeypat
             max_frames=3,
             model_path=Path("/nonexistent/yolov8n.pt"),
         )
+
+
+def test_detect_frame_returns_boxes(monkeypatch):
+    frame = np.zeros((64, 96, 3), dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", frame)
+    assert ok
+
+    monkeypatch.setattr(vision, "_live_model", lambda _: FakeModel())
+    result = vision.detect_frame(
+        encoded.tobytes(),
+        confidence=0.25,
+        iou=0.45,
+        model_path=Path("/nonexistent/yolov8n.pt"),
+    )
+
+    assert result["width"] == 96
+    assert result["height"] == 64
+    assert result["detection_count"] == 2
+    assert result["model_name"] == "yolov8n.pt"
+    assert result["detections"][0] == {
+        "class_name": "person",
+        "confidence": 0.91,
+        "bbox": [6.0, 8.0, 30.0, 40.0],
+    }

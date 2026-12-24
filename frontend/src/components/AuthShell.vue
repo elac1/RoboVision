@@ -84,7 +84,7 @@
             <span>完整实验流程</span>
           </div>
           <div>
-            <strong>V1.1</strong>
+            <strong>V1.2</strong>
             <span>视觉实验平台</span>
           </div>
         </div>
@@ -114,7 +114,7 @@
         <slot />
       </div>
       <p class="auth-copyright">
-        RoboVision V1.1 · 面向机器人应用的视觉感知与目标跟踪系统
+        RoboVision V1.2 · 面向机器人应用的共享视觉实验平台
       </p>
     </section>
   </div>
